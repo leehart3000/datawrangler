@@ -1,4 +1,5 @@
 import hashlib
+import os
 import re
 import tempfile
 from dataclasses import dataclass
@@ -32,6 +33,7 @@ from datawrangler.fileformat import (
     to_file_format,
 )
 from datawrangler.monitoring import init_sentry
+from datawrangler.origin import OriginCheck
 from datawrangler.security import add_security_headers
 from datawrangler.wrangling import (
     CleaningOptions,
@@ -211,6 +213,13 @@ def create_app() -> Flask:
 
     # Trust the X-Forwarded-Host and X-Forwarded-Proto labels from the Cloudflare Worker.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_host=1, x_proto=1)  # type: ignore[method-assign]
+    # Checked before anything else: only requests from the Worker carry the secret.
+    # Cloud Run sets K_SERVICE, so a deploy without the secret fails to start.
+    origin_secret = os.environ.get("ORIGIN_SECRET", "")
+    if origin_secret:
+        app.wsgi_app = OriginCheck(app.wsgi_app, origin_secret)  # type: ignore[method-assign]
+    elif os.environ.get("K_SERVICE"):
+        raise RuntimeError("ORIGIN_SECRET must be set when running on Cloud Run.")
     app.after_request(add_security_headers)
 
     @app.get("/")
