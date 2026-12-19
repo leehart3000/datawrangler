@@ -1,0 +1,8 @@
+{
+  "name": "datawrangler-proxy",
+  "private": true,
+  "description": "The Cloudflare Worker in front of datawrangler.org",
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}

@@ -1,0 +1,26 @@
+// The Worker in front of datawrangler.org, deployed with Wrangler from the Mac
+// (see README.md here). Values copied from the dashboard on 19 December 2026,
+// so the first deploy changes only the code.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "datawrangler-proxy",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-05",
+  // No workers.dev or preview addresses: they would skip nothing today, but
+  // every request must arrive through datawrangler.org.
+  "workers_dev": false,
+  "preview_urls": false,
+  // The custom domains datawrangler.org and www.datawrangler.org are attached in
+  // the dashboard and left alone by deploys while no routes are listed here.
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true
+    },
+    "traces": {
+      "enabled": false
+    }
+  }
+}
