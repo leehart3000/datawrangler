@@ -8,7 +8,11 @@ markers for empty cells or extra spaces) belong in templates, never in downloads
 
 import csv
 import hashlib
+import os
 import re
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -20,6 +24,17 @@ from datawrangler.fileformat import FileFormat, format_csv
 
 # A temporary column used to remember each row's original position.
 ROW_ID = "__datawrangler_row"
+
+# Limits for DuckDB, which reads files sent by anyone. DuckDB's security guide warns
+# that malicious input can use too much memory, disk or CPU, so each file gets a
+# share of the instance (512 MiB, shared by every request) and a time limit.
+MEMORY_LIMIT = "128MB"
+TEMP_LIMIT = "64MB"
+TIME_LIMIT_SECONDS = 20.0
+
+# One DuckDB connection at a time in each process, so the memory limits of
+# concurrent requests can't add up to more than the instance has.
+_one_at_a_time = threading.Lock()
 
 
 class CleaningOptions(BaseModel):
@@ -133,6 +148,39 @@ def _quote(name: str) -> str:
 def _literal(text: str) -> str:
     """Quote a piece of text for SQL, so it's treated only as text."""
     return "'" + text.replace("'", "''") + "'"
+
+
+@contextmanager
+def connect_limited(folder: Path) -> Iterator[duckdb.DuckDBPyConnection]:
+    """Open DuckDB with resource limits, able to read only files inside `folder`.
+
+    The settings are locked once made, and the connection is interrupted after
+    TIME_LIMIT_SECONDS, which ends any query still running with a duckdb.Error.
+    """
+    # The trailing separator stops a sibling folder whose name starts the same
+    # way (`/tmp/abc-other` for `/tmp/abc`) from counting as inside.
+    allowed = str(folder) + os.sep
+    settings = (
+        f"SET memory_limit = {_literal(MEMORY_LIMIT)}",
+        "SET threads = 1",
+        f"SET temp_directory = {_literal(allowed + 'duckdb-temp')}",
+        f"SET max_temp_directory_size = {_literal(TEMP_LIMIT)}",
+        "SET autoinstall_known_extensions = false",
+        "SET autoload_known_extensions = false",
+        f"SET allowed_directories = [{_literal(allowed)}]",
+        "SET enable_external_access = false",
+        "SET lock_configuration = true",
+    )
+    with _one_at_a_time, duckdb.connect() as con:
+        for setting in settings:
+            con.execute(setting)
+        timer = threading.Timer(TIME_LIMIT_SECONDS, con.interrupt)
+        timer.daemon = True
+        timer.start()
+        try:
+            yield con
+        finally:
+            timer.cancel()
 
 
 def _count(relation: duckdb.DuckDBPyRelation) -> int:
@@ -255,7 +303,7 @@ def clean_csv(
     path: Path, options: CleaningOptions, limit: int = 20, delimiter: str = ","
 ) -> tuple[Preview, CleaningReport]:
     """Apply the chosen cleaning steps and preview the result."""
-    with duckdb.connect() as con:
+    with connect_limited(path.parent) as con:
         cleaned = _apply_cleaning(con, path, options, delimiter)
         # DuckDB's guess at each column's type, shown as information only.
         typed = _read_table(
@@ -295,7 +343,7 @@ def write_clean_csv(
     `delimiter` is the original file's separator, for reading; `file_format` says
     how to write the download.
     """
-    with duckdb.connect() as con:
+    with connect_limited(path.parent) as con:
         cleaned = _apply_cleaning(con, path, options, delimiter)
         rows = cleaned.relation.fetchall()
 
