@@ -1,6 +1,7 @@
 [project]
 name = "datawrangler"
-version = "0.1.0"
+# Git tags (vX.Y.Z) carry the version; uv requires this field.
+version = "0.0.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [

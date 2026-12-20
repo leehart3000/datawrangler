@@ -35,6 +35,7 @@ from datawrangler.fileformat import (
 from datawrangler.monitoring import init_sentry
 from datawrangler.origin import OriginCheck
 from datawrangler.security import add_security_headers
+from datawrangler.version import checked_app_version
 from datawrangler.wrangling import (
     CleaningOptions,
     NoColumnsKeptError,
@@ -205,6 +206,10 @@ def create_app() -> Flask:
     # Lets templates add a fingerprint to the CSS address, so browsers fetch new versions.
     css_path = Path(app.root_path) / "static" / "css" / "app.css"
     app.jinja_env.globals["css_version"] = _file_fingerprint(css_path)
+    # Set by the release pipeline; None (nothing shown) in development and tests.
+    app.jinja_env.globals["app_version"] = checked_app_version(
+        os.environ.get("APP_VERSION")
+    )
     app.jinja_env.globals["LINE_ENDING_LABELS"] = LINE_ENDING_LABELS
     app.jinja_env.globals["QUOTING_DESCRIPTIONS"] = QUOTING_DESCRIPTIONS
     app.jinja_env.globals["SEPARATOR_DESCRIPTIONS"] = SEPARATOR_DESCRIPTIONS
