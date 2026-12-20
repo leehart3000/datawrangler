@@ -9,20 +9,17 @@
       "description": "Python itself is tracked via .python-version and the Docker images",
       "matchDepTypes": ["requires-python"],
       "enabled": false
+    },
+    {
+      "description": "uv (the PyPI package, the ghcr.io/astral-sh/uv image and the uv_build backend) is moved by hand, across all projects together",
+      "matchPackageNames": ["uv", "ghcr.io/astral-sh/uv", "uv_build"],
+      "enabled": false
     }
   ],
   "customManagers": [
     {
       "customType": "regex",
-      "description": "uv installed with pip in .gitlab-ci.yml",
-      "managerFilePatterns": ["/^\\.gitlab-ci\\.yml$/"],
-      "matchStrings": ["pip install --quiet uv==(?<currentValue>[0-9.]+)"],
-      "depNameTemplate": "uv",
-      "datasourceTemplate": "pypi"
-    },
-    {
-      "customType": "regex",
-      "description": "Tailwind standalone CLI in the Dockerfile (same version numbers as the npm package)",
+      "description": "Tailwind standalone CLI in the Dockerfile (same version numbers as the npm package). The checksum in the Dockerfile's ADD must be updated by hand from the release's sha256sums.txt; until then the merge request's e2e job fails.",
       "managerFilePatterns": ["/^Dockerfile$/"],
       "matchStrings": ["tailwindcss/releases/download/v(?<currentValue>[0-9.]+)/"],
       "depNameTemplate": "tailwindcss",
