@@ -43,7 +43,7 @@ e2e:
     # Build the stylesheet with the same Tailwind version as the Dockerfile,
     # and check the download against the checksum written there.
     - TAILWIND_URL=$(grep -oE 'https://github.com/[^ ]+/tailwindcss-linux-x64' Dockerfile | head -n 1)
-    - TAILWIND_SHA256=$(grep -oE 'checksum=sha256:[0-9a-f]{64}' Dockerfile | head -n 1 | cut -d: -f2); test -n "$TAILWIND_SHA256"
+    - TAILWIND_SHA256=$(grep -oE 'checksum=sha256:[0-9a-f]{64}' Dockerfile | head -n 1 | cut -d':' -f2); test -n "$TAILWIND_SHA256"
     - python -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], 'tailwindcss')" "$TAILWIND_URL"
     - echo "$TAILWIND_SHA256  tailwindcss" | sha256sum -c -
     - chmod +x tailwindcss
