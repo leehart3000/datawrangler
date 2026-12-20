@@ -12,33 +12,40 @@ variables:
   IMAGE: europe-west2-docker.pkg.dev/datawrangler-org/datawrangler/datawrangler:$CI_COMMIT_SHORT_SHA
 
 default:
-  image: python:3.14-slim
+  image: python:3.14-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76
   before_script:
-    - pip install --quiet uv==0.12.23
+    - pip install --quiet uv==0.13.13
     - uv sync --locked
 
 lint:
   stage: check
+  timeout: 10m
   script:
     - uv run ruff check
     - uv run ruff format --check
 
 typecheck:
   stage: check
+  timeout: 10m
   script:
     - uv run mypy src tests
 
 test:
   stage: check
+  timeout: 10m
   script:
     - uv run pytest -m "not e2e"
 
 e2e:
   stage: check
+  timeout: 15m
   script:
-    # Build the stylesheet with the same Tailwind version as the Dockerfile.
+    # Build the stylesheet with the same Tailwind version as the Dockerfile,
+    # and check the download against the checksum written there.
     - TAILWIND_URL=$(grep -oE 'https://github.com/[^ ]+/tailwindcss-linux-x64' Dockerfile | head -n 1)
+    - TAILWIND_SHA256=$(grep -oE 'checksum=sha256:[0-9a-f]{64}' Dockerfile | head -n 1 | cut -d':' -f2); test -n "$TAILWIND_SHA256"
     - python -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], 'tailwindcss')" "$TAILWIND_URL"
+    - echo "$TAILWIND_SHA256  tailwindcss" | sha256sum -c -
     - chmod +x tailwindcss
     - ./tailwindcss -i src/datawrangler/static/src/input.css -o src/datawrangler/static/css/app.css --minify
     - uv run playwright install --with-deps chromium
@@ -46,8 +53,9 @@ e2e:
 
 secrets:
   stage: check
+  timeout: 10m
   image:
-    name: trufflesecurity/trufflehog:3.99.0
+    name: trufflesecurity/trufflehog:3.99.0@sha256:39ee0643ae620664287bcc95f133f3fc8484590d6ca4e7105d96b90dac4b9f6f
     entrypoint: [""]
   variables:
     GIT_DEPTH: 0
@@ -58,9 +66,11 @@ secrets:
 
 build:
   stage: build
-  image: docker:29
+  timeout: 15m
+  image: docker:29@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c
   services:
-    - docker:29-dind
+    - name: docker:29-dind@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c
+      alias: docker
   variables:
     DOCKER_TLS_CERTDIR: "/certs"
   id_tokens:
@@ -77,7 +87,8 @@ build:
 
 deploy:
   stage: deploy
-  image: google/cloud-sdk:slim
+  timeout: 15m
+  image: google/cloud-sdk:slim@sha256:9f833c654f40c95b20cd1ed693e9941d5e314ce615bceb680c41485a02ec4553
   id_tokens:
     GCP_ID_TOKEN:
       aud: https://iam.googleapis.com/projects/722150411150/locations/global/workloadIdentityPools/gitlab/providers/gitlab-com
