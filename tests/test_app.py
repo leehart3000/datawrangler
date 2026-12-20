@@ -48,6 +48,31 @@ def test_privacy_page() -> None:
     assert b"never stored" in response.data
 
 
+def test_footer_shows_the_version_when_it_is_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("APP_VERSION", "0.1.0/abcdef1")
+    page = create_app().test_client().get("/").get_data(as_text=True)
+    footer = page[page.index("<footer") :]
+    assert "· Version 0.1.0/abcdef1" in footer
+    assert footer.index("AGPL-3.0") < footer.index("Version")
+
+
+@pytest.mark.parametrize(
+    "value", [None, "", "abcd1234", "0.1.0/abcdef1\n", "<b>1.0.0</b>/abcdef1"]
+)
+def test_footer_shows_no_version_when_unset_or_odd(
+    monkeypatch: pytest.MonkeyPatch, value: str | None
+) -> None:
+    if value is None:
+        monkeypatch.delenv("APP_VERSION", raising=False)
+    else:
+        monkeypatch.setenv("APP_VERSION", value)
+    page = create_app().test_client().get("/").get_data(as_text=True)
+    assert "Version" not in page
+    assert "<b>1.0.0</b>" not in page
+
+
 EXTERNAL_LINK = re.compile(rb'<a\b[^>]*href="https?://[^"]*"[^>]*>')
 
 

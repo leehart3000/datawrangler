@@ -5,6 +5,8 @@ import os
 import sentry_sdk
 from sentry_sdk.types import Event, Hint
 
+from datawrangler.version import sentry_release
+
 REMOVED = "[removed: may contain uploaded data]"
 
 
@@ -23,7 +25,7 @@ def init_sentry() -> None:
     sentry_sdk.init(
         dsn=dsn,
         environment=os.environ.get("SENTRY_ENVIRONMENT", "production"),
-        release=os.environ.get("APP_VERSION"),
+        release=sentry_release(os.environ.get("APP_VERSION")),
         send_default_pii=False,
         max_request_body_size="never",
         include_local_variables=False,

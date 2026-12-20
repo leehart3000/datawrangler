@@ -1,7 +1,7 @@
 stages:
   - check
   - build
-  - deploy
+  - release
 
 variables:
   GCP_PROJECT_ID: datawrangler-org
@@ -17,7 +17,22 @@ default:
     - pip install --quiet uv==0.13.13
     - uv sync --locked
 
+# The checks run on branches only (not on tags): a release tag deploys the image that
+# was checked and built when its commit was pushed to main.
+.checks:
+  rules:
+    - if: $CI_COMMIT_BRANCH
+
+# Release jobs run only for tags like v1.2.3 (digits only). No other tag and no
+# branch can start a deploy. They don't need the project's dependencies.
+.release:
+  stage: release
+  before_script: []
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/'
+
 lint:
+  extends: .checks
   stage: check
   timeout: 10m
   script:
@@ -25,18 +40,21 @@ lint:
     - uv run ruff format --check
 
 typecheck:
+  extends: .checks
   stage: check
   timeout: 10m
   script:
     - uv run mypy src tests
 
 test:
+  extends: .checks
   stage: check
   timeout: 10m
   script:
     - uv run pytest -m "not e2e"
 
 e2e:
+  extends: .checks
   stage: check
   timeout: 15m
   script:
@@ -52,6 +70,7 @@ e2e:
     - uv run pytest -m e2e
 
 secrets:
+  extends: .checks
   stage: check
   timeout: 10m
   image:
@@ -64,6 +83,7 @@ secrets:
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
     - trufflehog git file://. --fail --no-update --exclude-paths=.trufflehog-exclude
 
+# A push to main builds and pushes the image, tagged by commit. It deploys nothing.
 build:
   stage: build
   timeout: 15m
@@ -85,22 +105,68 @@ build:
     - docker build --platform linux/amd64 -t "$IMAGE" .
     - docker push "$IMAGE"
 
-deploy:
-  stage: deploy
+# Release 1 of 3: turn the tag and commit into the version, "0.1.0/abcdef1".
+release:version:
+  extends: .release
+  timeout: 10m
+  script:
+    - python -I src/datawrangler/version.py "$CI_COMMIT_TAG" "$CI_COMMIT_SHA" > version.env
+  artifacts:
+    reports:
+      dotenv: version.env
+
+# Release 2 of 3: deploy the image already built on main for this commit. Never rolls back.
+release:
+  extends: .release
   timeout: 15m
   image: google/cloud-sdk:slim@sha256:9f833c654f40c95b20cd1ed693e9941d5e314ce615bceb680c41485a02ec4553
+  needs:
+    - release:version
+  variables:
+    GIT_DEPTH: 0
   id_tokens:
     GCP_ID_TOKEN:
       aud: https://iam.googleapis.com/projects/722150411150/locations/global/workloadIdentityPools/gitlab/providers/gitlab-com
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
   resource_group: production
   environment:
     name: production
     url: https://datawrangler.org
-  before_script: []
   script:
+    # The tag's commit must be on main, and its image must exist.
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - git fetch --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main
+    - git merge-base --is-ancestor "$CI_COMMIT_SHA" refs/remotes/origin/main || { echo "Refusing to deploy, $CI_COMMIT_TAG ($CI_COMMIT_SHA) is not on main."; exit 1; }
     - echo "$GCP_ID_TOKEN" > /tmp/gcp_id_token.jwt
     - gcloud iam workload-identity-pools create-cred-config "$WIF_PROVIDER" --service-account="$DEPLOYER_SA" --credential-source-file=/tmp/gcp_id_token.jwt --output-file=/tmp/gcp_credentials.json
     - gcloud auth login --cred-file=/tmp/gcp_credentials.json --quiet
-    - gcloud run deploy datawrangler --image="$IMAGE" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --service-account="$RUNTIME_SA" --max-instances=2 --memory=512Mi --quiet --update-env-vars="APP_VERSION=$CI_COMMIT_SHORT_SHA" --update-secrets="ORIGIN_SECRET=origin-secret:latest"
+    - gcloud artifacts docker images describe "$IMAGE" --quiet > /dev/null || { echo "Refusing to deploy, there is no image $IMAGE in Artifact Registry (did the build job on main succeed?)"; exit 1; }
+    # The rollback point is the one revision serving all traffic now. Any other split is refused.
+    - TRAFFIC_PERCENTS=$(gcloud run services describe datawrangler --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.traffic[].percent)')
+    - PREVIOUS_REVISION=$(gcloud run services describe datawrangler --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.traffic[].revisionName)')
+    - test "$TRAFFIC_PERCENTS" = "100" && test -n "$PREVIOUS_REVISION" || { echo "Refusing to deploy, production traffic is not 100 percent on one revision (percents $TRAFFIC_PERCENTS, revisions $PREVIOUS_REVISION). Send all traffic to one revision first."; exit 1; }
+    - printf 'service datawrangler\nregion %s\nrevision %s\nrollback gcloud run services update-traffic datawrangler --project=%s --region=%s --to-revisions=%s=100\n' "$GCP_REGION" "$PREVIOUS_REVISION" "$GCP_PROJECT_ID" "$GCP_REGION" "$PREVIOUS_REVISION" > rollback-point.txt
+    - cat rollback-point.txt
+    # Deploy, then send all traffic to the new revision (traffic stays pinned after a manual rollback).
+    - gcloud run deploy datawrangler --image="$IMAGE" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --service-account="$RUNTIME_SA" --max-instances=2 --memory=512Mi --quiet --update-env-vars="APP_VERSION=$APP_VERSION" --update-secrets="ORIGIN_SECRET=origin-secret:latest"
+    - gcloud run services update-traffic datawrangler --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --to-latest --quiet
+    - SERVING=$(gcloud run services describe datawrangler --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.traffic[].revisionName,status.traffic[].percent)')
+    - echo "Now serving (revision and percent) $SERVING"
+    - CLOUD_RUN_URL=$(gcloud run services describe datawrangler --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)'); test -n "$CLOUD_RUN_URL"
+    - echo "CLOUD_RUN_URL=$CLOUD_RUN_URL" > deploy.env
+  artifacts:
+    when: always
+    expire_in: 1 year
+    paths:
+      - rollback-point.txt
+    reports:
+      dotenv: deploy.env
+
+# Release 3 of 3: check that the new revision answers, through the public site.
+release:smoke:
+  extends: .release
+  timeout: 10m
+  needs:
+    - release:version
+    - release
+  script:
+    - python -I src/datawrangler/smoke.py --expected-version "$APP_VERSION" --cloud-run-url "$CLOUD_RUN_URL" https://datawrangler.org
