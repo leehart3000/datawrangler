@@ -6,11 +6,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import duckdb
-from flask import Flask, Response, render_template, request
+from flask import Flask, Response, render_template, request, url_for
+from flask.globals import request_ctx
 from markupsafe import Markup, escape
 from pydantic import ValidationError
 from werkzeug.datastructures import FileStorage
-from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.exceptions import (
+    HTTPException,
+    InternalServerError,
+    RequestEntityTooLarge,
+)
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 
@@ -45,6 +50,29 @@ from datawrangler.wrangling import (
 )
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+# The public address, used in canonical links, link previews and the sitemap.
+# Never taken from the request's host.
+SITE_URL = "https://datawrangler.org"
+# Headline and text for each HTTP error page; other errors use OTHER_ERROR_PAGE.
+ERROR_PAGES = {
+    404: ("Page not found", "There's no page at this address."),
+    405: (
+        "That doesn't work here",
+        "This address only accepts files sent from the form on the home page.",
+    ),
+    500: (
+        "Something went wrong",
+        (
+            "DataWrangler hit a problem and couldn't finish. "
+            "Your file wasn't kept. Please try again."
+        ),
+    ),
+}
+OTHER_ERROR_PAGE = (
+    "Something went wrong",
+    "DataWrangler couldn't handle that request.",
+)
+SERVER_ERROR_MESSAGE = ERROR_PAGES[500][1]
 CSV_ERROR = (
     "Sorry, we couldn't read that file as a table without risking changes to your data. "
     "It needs a header row first, with every row having the same number of values, "
@@ -206,6 +234,7 @@ def create_app() -> Flask:
     # Lets templates add a fingerprint to the CSS address, so browsers fetch new versions.
     css_path = Path(app.root_path) / "static" / "css" / "app.css"
     app.jinja_env.globals["css_version"] = _file_fingerprint(css_path)
+    app.jinja_env.globals["site_url"] = SITE_URL
     # Set by the release pipeline; None (nothing shown) in development and tests.
     app.jinja_env.globals["app_version"] = checked_app_version(
         os.environ.get("APP_VERSION")
@@ -234,6 +263,22 @@ def create_app() -> Flask:
     @app.get("/privacy")
     def privacy() -> str:
         return render_template("privacy.html")
+
+    @app.get("/robots.txt")
+    def robots() -> Response:
+        text = f"User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}/sitemap.xml\n"
+        return Response(text, mimetype="text/plain")
+
+    @app.get("/sitemap.xml")
+    def sitemap() -> Response:
+        addresses = [SITE_URL + url_for("index"), SITE_URL + url_for("privacy")]
+        entries = "".join(f"<url><loc>{address}</loc></url>" for address in addresses)
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            f"{entries}</urlset>\n"
+        )
+        return Response(xml, mimetype="application/xml")
 
     @app.post("/preview")
     def preview() -> tuple[str, int]:
@@ -335,5 +380,31 @@ def create_app() -> Flask:
     @app.errorhandler(RequestEntityTooLarge)
     def too_large(error: RequestEntityTooLarge) -> tuple[str, int]:
         return _render_result(413, error="That file is too big. The limit is 10 MB.")
+
+    # Handlers for HTTPException and InternalServerError only, never for Exception:
+    # Flask must still log an unhandled exception and send got_request_exception,
+    # which is how Sentry hears about it. The error's own text is never shown.
+    @app.errorhandler(HTTPException)
+    def http_error(error: HTTPException) -> Response:
+        status = error.code or 500
+        heading, text = ERROR_PAGES.get(status, OTHER_ERROR_PAGE)
+        if request_ctx.url_adapter is None:
+            # An untrusted Host: no addresses can be built, so the page can't be drawn.
+            response = Response(f"{heading}\n{text}\n", status=status)
+            response.mimetype = "text/plain"
+            return response
+        page = render_template("error.html", heading=heading, text=text)
+        response = Response(page, status=status)
+        # Keeps headers such as Allow on a 405.
+        for name, value in error.get_headers():
+            if name.lower() != "content-type":
+                response.headers[name] = value
+        return response
+
+    @app.errorhandler(InternalServerError)
+    def server_error(error: InternalServerError) -> Response | tuple[str, int]:
+        if request.headers.get("HX-Request") == "true":
+            return _render_result(500, error=SERVER_ERROR_MESSAGE)
+        return http_error(error)
 
     return app

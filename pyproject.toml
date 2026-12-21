@@ -2,10 +2,10 @@
 name = "datawrangler"
 # Git tags (vX.Y.Z) carry the version; uv requires this field.
 version = "0.0.0"
-description = "Add your description here"
+description = "Clean, check and prepare CSV, TSV and similar files, with no coding."
 readme = "README.md"
 authors = [
-    { name = "Lee", email = "264464762+leehart3000@users.noreply.github.com" }
+    { name = "Lee Hart", email = "264464762+leehart3000@users.noreply.github.com" }
 ]
 requires-python = ">=3.14"
 license = "AGPL-3.0-or-later"
@@ -16,9 +16,6 @@ dependencies = [
     "pydantic>=2.13.5",
     "sentry-sdk[flask]>=2.71.0",
 ]
-
-[project.scripts]
-datawrangler = "datawrangler:main"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]

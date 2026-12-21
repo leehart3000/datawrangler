@@ -1,43 +1,64 @@
 {% extends "base.html" %}
 
+{% set canonical_path = url_for('privacy') %}
+
 {% block title %}Privacy · DataWrangler{% endblock %}
+
+{% block description %}How DataWrangler handles your file and your data: files are cleaned and deleted straight away, with no cookies, analytics or tracking.{% endblock %}
 
 {% block content %}
 <p class="text-sm"><a href="{{ url_for('index') }}" class="text-teal-700 hover:underline">← Back to DataWrangler</a></p>
 
 <h1 class="mt-4 text-3xl font-bold tracking-tight">Privacy</h1>
-<p class="mt-2 text-sm text-slate-500">Last updated 10 October 2026</p>
+<p class="mt-2 text-sm text-slate-500">Last updated 21 December 2026</p>
 
 <div class="mt-8 space-y-8 text-slate-700">
   <section>
     <h2 class="text-xl font-semibold text-slate-900">In short</h2>
     <p class="mt-2">
-      Your file is processed and then deleted straight away. It is never stored, shared, or
-      used for anything else. DataWrangler doesn't use cookies, analytics or advertising.
+      Your file is read and cleaned, then deleted as soon as your preview or download is ready. It is
+      never stored, shared or used for anything else. DataWrangler doesn't use cookies, analytics or
+      advertising, and doesn't know who you are.
     </p>
   </section>
 
   <section>
-    <h2 class="text-xl font-semibold text-slate-900">Who runs DataWrangler</h2>
+    <h2 class="text-xl font-semibold text-slate-900">Who is responsible</h2>
     <p class="mt-2">
-      DataWrangler is run by Lee Hart. For any question about privacy, email
+      DataWrangler is run by Lee Hart, who is the controller of the personal information described on
+      this page: the person responsible for it under UK data protection law. For any question about
+      privacy, email
       <a href="mailto:privacy@datawrangler.org" class="text-teal-700 hover:underline">privacy@datawrangler.org</a>.
+      Cloudflare's email routing passes emails sent to this address on to Lee Hart's own Gmail account,
+      where they are kept only as long as needed to deal with them.
     </p>
   </section>
 
   <section>
     <h2 class="text-xl font-semibold text-slate-900">What happens to your file</h2>
     <ul class="mt-2 list-disc space-y-2 pl-5">
-      <li>Your file is sent over an encrypted connection, to servers run by Google Cloud in London.</li>
       <li>
-        It is saved briefly in a temporary folder while it's read and cleaned, and that folder is
-        deleted as soon as your preview or download is ready. This usually takes under a second.
+        Your browser sends your file over an encrypted connection. It passes through Cloudflare's
+        network (see below) and is processed on Google Cloud's servers in London.
+      </li>
+      <li>
+        On the server, it is held in a temporary folder in memory while it is read and cleaned. The
+        folder is deleted as soon as your preview or download is ready, and also when your file can't
+        be processed (for example, because it can't be read as a table) or something goes wrong. This
+        usually takes a few seconds.
       </li>
       <li>
         Each time the preview updates, or you download, your browser sends the file again.
-        DataWrangler doesn't keep a copy between these.
+        DataWrangler keeps no copy in between.
       </li>
-      <li>Your file's contents are never logged, copied, shared or used for anything else.</li>
+      <li>
+        Your file's contents are never logged, copied, shared or used for anything else, and are never
+        included in error reports.
+      </li>
+      <li>
+        If your file contains information about other people, DataWrangler handles it only to give you
+        the result you asked for. You're responsible for being allowed to use that information.
+      </li>
     </ul>
   </section>
 
@@ -47,26 +68,60 @@
       If something goes wrong, a report is sent to
       <a target="_blank" rel="noopener" href="https://sentry.io" class="text-teal-700 hover:underline">Sentry</a>, which stores it in
       the European Union, so the problem can be found and fixed. A report includes the type of error,
-      where in DataWrangler's code it happened, which page was being used, and which version of
-      DataWrangler was running.
+      where in DataWrangler's code it happened, the address of the page, the technical details your
+      browser sends with each request (such as its type, version and preferred language), and which
+      version of DataWrangler was running.
     </p>
     <p class="mt-2">
-      Reports never include your file, any of its contents, the error's message (which can quote data),
-      your IP address, or other personal details. They are kept for up to 30 days.
+      Reports never include your file or any of its contents, the error's message (which can quote
+      data), or your IP address. They are kept for 30 days.
     </p>
   </section>
 
   <section>
     <h2 class="text-xl font-semibold text-slate-900">Technical logs</h2>
     <p class="mt-2">
-      Like most websites, DataWrangler's hosting keeps short-term logs of requests, such as the time,
-      the page asked for, the type of browser, and how long it took. These may include your IP address.
-      They are used only to keep the site running and secure, and Google Cloud deletes them after 30 days.
+      Google Cloud keeps a log of each request: the time, the page asked for, the type of browser, the
+      response and how long it took. It records the address of Cloudflare's server that passed the
+      request on, not your IP address. These logs are used only to keep the site running and secure,
+      and are deleted after 30 days.
+    </p>
+  </section>
+
+  <section>
+    <h2 class="text-xl font-semibold text-slate-900">Cloudflare</h2>
+    <p class="mt-2">
+      All traffic passes through
+      <a target="_blank" rel="noopener" href="https://www.cloudflare.com" class="text-teal-700 hover:underline">Cloudflare</a>,
+      which delivers the site and protects it from attacks and abuse, for example by limiting how
+      quickly files can be sent. To do this, Cloudflare handles your IP address and your requests,
+      including your file on its way through, usually in the Cloudflare data centre nearest to you,
+      which may be outside the UK. Cloudflare doesn't keep your file. It keeps short-term records of
+      requests it blocks, including their IP address.
+    </p>
+  </section>
+
+  <section>
+    <h2 class="text-xl font-semibold text-slate-900">Where your information goes</h2>
+    <ul class="mt-2 list-disc space-y-2 pl-5">
+      <li>Google Cloud (hosting): London, UK.</li>
+      <li>
+        Sentry (error reports): the European Union, which UK law treats as protecting personal
+        information adequately.
+      </li>
+      <li>
+        Cloudflare (delivery, protection and email routing): worldwide. Cloudflare's data processing
+        terms include the safeguards UK law requires for transfers outside the UK: the UK's
+        International Data Transfer Addendum, and the UK Extension to the EU-US Data Privacy Framework.
+      </li>
+    </ul>
+    <p class="mt-2">
+      Each of them handles this information only on DataWrangler's behalf, under its data processing
+      terms.
     </p>
     <p class="mt-2">
-      All traffic passes through <a target="_blank" rel="noopener" href="https://www.cloudflare.com" class="text-teal-700 hover:underline">Cloudflare</a>,
-      which protects the site from attacks and abuse (for example, by limiting how quickly files can
-      be sent). To do this, Cloudflare processes your IP address.
+      Emails you send to privacy@datawrangler.org are kept in Lee Hart's Gmail account, which Google
+      may store outside the UK.
     </p>
   </section>
 
@@ -79,25 +134,36 @@
 
   <section>
     <h2 class="text-xl font-semibold text-slate-900">Why this information is used</h2>
-    <p class="mt-2">
-      Error reports and technical logs are used because DataWrangler has a legitimate interest in
-      keeping the site working, secure and free of abuse. They are kept only as long as needed for that.
-    </p>
+    <ul class="mt-2 list-disc space-y-2 pl-5">
+      <li>
+        Your file is used only to give you the preview and the cleaned file you asked for. The lawful
+        basis is legitimate interests: providing the tool you chose to use.
+      </li>
+      <li>
+        Error reports, technical logs and Cloudflare's protection are used because DataWrangler has a
+        legitimate interest in keeping the site working, secure and free of abuse.
+      </li>
+    </ul>
+    <p class="mt-2">Each is kept only as long as this page says.</p>
   </section>
 
   <section>
     <h2 class="text-xl font-semibold text-slate-900">Your rights</h2>
     <p class="mt-2">
-      You can ask what information about you is held, and ask for it to be corrected or deleted, by
-      emailing <a href="mailto:privacy@datawrangler.org" class="text-teal-700 hover:underline">privacy@datawrangler.org</a>.
-      Since DataWrangler doesn't keep your files and doesn't know who you are, there's usually very
-      little to find.
+      Under UK data protection law, you can ask for a copy of the personal information held about you,
+      and ask for it to be corrected or deleted, for its use to be restricted, or object to its use.
+      Email <a href="mailto:privacy@datawrangler.org" class="text-teal-700 hover:underline">privacy@datawrangler.org</a>.
+      You won't be charged, and you'll get an answer within one month.
+    </p>
+    <p class="mt-2">
+      DataWrangler doesn't keep your files and doesn't know who you are, so there's usually nothing to
+      find. If you're asking about a particular visit, saying roughly when it was helps.
     </p>
     <p class="mt-2">
       If you have a concern, please email
       <a href="mailto:privacy@datawrangler.org" class="text-teal-700 hover:underline">privacy@datawrangler.org</a>
-      first, so it can be put right. If you're still unhappy, you can complain to the UK's
-      Information Commissioner's Office at
+      first, so it can be put right. If you're still unhappy, you can complain to the UK's data
+      protection regulator, the Information Commission's Office (ICO), at
       <a target="_blank" rel="noopener" href="https://ico.org.uk/make-a-complaint/" class="text-teal-700 hover:underline">ico.org.uk</a>.
     </p>
   </section>
@@ -105,8 +171,8 @@
   <section>
     <h2 class="text-xl font-semibold text-slate-900">Changes</h2>
     <p class="mt-2">
-      If DataWrangler starts handling information differently (for example, if accounts or saved files
-      are added), this page will be updated first, and the date at the top will change.
+      If DataWrangler starts handling information differently, this page will be updated first, and the
+      date at the top will change.
     </p>
   </section>
 </div>

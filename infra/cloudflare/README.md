@@ -3,6 +3,9 @@
 `worker.js` runs in front of https://datawrangler.org. It redirects `http` and
 `www` to `https://datawrangler.org`, and forwards every other request to the
 Cloud Run service with the header `X-Origin-Secret`, which the app requires.
+It drops the headers that carry the visitor's address (such as `CF-Connecting-IP`
+and `X-Forwarded-For`), so the app, its logs and its error reports never get the
+address, as the privacy page says.
 
 It is deployed only with Wrangler, from this folder, never edited in the
 Cloudflare dashboard.

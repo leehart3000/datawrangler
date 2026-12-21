@@ -22,6 +22,7 @@ RETRY_SECONDS = 60.0
 RETRY_WAIT_SECONDS = 5.0
 USER_AGENT = "datawrangler-smoke-test"
 SAMPLE_CSV = b"fruit,colour\napple,green\n"
+NOT_FOUND_HEADING = "Page not found"
 
 FOOTER = re.compile(r"<footer.*?</footer>", re.DOTALL)
 FOOTER_VERSION = re.compile(r"Version (\S+)")
@@ -103,6 +104,15 @@ def check_page(site: str, path: str, wanted: int) -> None:
     expect_status(url, fetch(url), wanted)
 
 
+def check_not_found_page(site: str) -> None:
+    """Check that an unknown address answers 404 with the site's own error page."""
+    url = f"{site}/no-such-page"
+    reply = fetch(url)
+    expect_status(url, reply, 404)
+    if NOT_FOUND_HEADING not in reply.text:
+        raise SmokeFailure(f"{url} answered 404 but did not show the not-found page")
+
+
 def check_script(site: str, home_page: str) -> str:
     """Check that the htmx file the home page links to is served."""
     found = HTMX_SCRIPT.search(home_page)
@@ -156,8 +166,8 @@ def run(
         print(f"ok   {script} answers 200")
         check_preview(site)
         print("ok   /preview shows a preview of a small CSV")
-        check_page(site, "/no-such-page", 404)
-        print("ok   /no-such-page answers 404")
+        check_not_found_page(site)
+        print("ok   /no-such-page answers 404 with the not-found page")
         check_page(cloud_run_url, "/", 403)
         print("ok   the Cloud Run address answers 403 without the origin secret")
     except SmokeFailure as failure:
