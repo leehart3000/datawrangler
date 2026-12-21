@@ -11,9 +11,26 @@
       "enabled": false
     },
     {
-      "description": "uv (the PyPI package, the ghcr.io/astral-sh/uv image and the uv_build backend) is moved by hand, across all projects together",
-      "matchPackageNames": ["uv", "ghcr.io/astral-sh/uv", "uv_build"],
+      "description": "uv (the PyPI package, the ghcr.io/astral-sh/uv image and the uv_build backend) is moved by hand, across all projects together. Renovate normalises PyPI names, so uv_build is matched as uv-build.",
+      "matchPackageNames": ["uv", "ghcr.io/astral-sh/uv", "uv-build"],
       "enabled": false
+    },
+    {
+      "description": "A new Python minor (the Docker images and .python-version) is its own task, once every dependency supports it. Digest updates of the current minor still open.",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["python"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
+      "description": "Image digest updates in one merge request, so they don't fill the open merge request limit.",
+      "matchUpdateTypes": ["digest"],
+      "groupName": "image digests"
+    },
+    {
+      "description": "Wait a week after a PyPI or npm release (Tailwind included) before proposing it, as in the other projects.",
+      "matchDatasources": ["pypi", "npm"],
+      "minimumReleaseAge": "7 days"
     }
   ],
   "customManagers": [
