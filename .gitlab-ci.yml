@@ -74,7 +74,7 @@ secrets:
   stage: check
   timeout: 10m
   image:
-    name: trufflesecurity/trufflehog:3.99.0@sha256:39ee0643ae620664287bcc95f133f3fc8484590d6ca4e7105d96b90dac4b9f6f
+    name: trufflesecurity/trufflehog:3.100.2@sha256:95a65156437eb1a8c5504806f2cea2052a2d0ca08d105a44eae22017fe979332
     entrypoint: [""]
   variables:
     GIT_DEPTH: 0
