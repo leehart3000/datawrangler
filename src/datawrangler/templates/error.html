@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}{{ heading }} · DataWrangler{% endblock %}
+
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+<h1 class="text-3xl font-bold tracking-tight text-ink">{{ heading }}</h1>
+<p class="mt-2 text-lg text-slate-600">{{ text }}</p>
+<p class="mt-6"><a href="{{ url_for('index') }}" class="text-teal-700 hover:underline">Go to DataWrangler's home page</a></p>
+{% endblock %}

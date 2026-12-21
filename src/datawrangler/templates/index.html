@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 
+{# Also used for answers to POST /preview and /download, so the path is fixed here. #}
+{% set canonical_path = url_for('index') %}
+
+{% block description %}Clean CSV and TSV files with no coding: choose columns, trim spaces, remove empty and duplicate rows. Nothing changes unless you choose it.{% endblock %}
+
 {% block content %}
 <h1 class="text-3xl font-bold tracking-tight text-ink">Clean, check and prepare your data.</h1>
 <p class="mt-2 text-lg text-slate-600">No coding needed. Your file stays faithful: nothing changes unless you choose it.</p>

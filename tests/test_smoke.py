@@ -28,7 +28,7 @@ def good_routes(version: str = VERSION) -> Routes:
         ("GET", "/privacy"): [(200, "privacy")],
         ("GET", "/static/js/htmx-9.9.9.min.js"): [(200, "// htmx")],
         ("POST", "/preview"): [(200, PREVIEW)],
-        ("GET", "/no-such-page"): [(404, "not found")],
+        ("GET", "/no-such-page"): [(404, "<h1>Page not found</h1>")],
     }
 
 
@@ -170,6 +170,11 @@ def test_two_versions_in_the_footer_fail(closed_site: str) -> None:
         (("POST", "/preview"), (200, "<p>nothing here</p>"), "did not show a preview"),
         (("POST", "/preview"), (400, "bad"), "/preview answered 400"),
         (("GET", "/no-such-page"), (200, "hello"), "/no-such-page answered 200"),
+        (
+            ("GET", "/no-such-page"),
+            (404, "Not Found"),
+            "answered 404 but did not show the not-found page",
+        ),
     ],
 )
 def test_each_problem_is_reported(

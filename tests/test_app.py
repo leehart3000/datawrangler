@@ -45,7 +45,12 @@ def test_unknown_host_is_rejected() -> None:
 def test_privacy_page() -> None:
     response = create_app().test_client().get("/privacy")
     assert response.status_code == 200
-    assert b"never stored" in response.data
+    page = response.get_data(as_text=True)
+    assert "never stored" in page
+    assert "Lee Hart, who is the controller of the personal information" in page
+    assert "Why this information is used" in page
+    assert "the Information Commission's Office (ICO)" in page
+    assert 'href="https://ico.org.uk/make-a-complaint/"' in page
 
 
 def test_footer_shows_the_version_when_it_is_set(

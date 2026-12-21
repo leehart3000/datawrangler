@@ -73,8 +73,7 @@ The GitHub repository is a read-only mirror, so please raise any issues on GitLa
 
 ## Status
 
-Early development. The public demo cleans files without storing them. Accounts, saved
-files and repeatable cleaning recipes are planned.
+DataWrangler works and is free to use. Files are cleaned without being stored.
 
 ## Licence
 
