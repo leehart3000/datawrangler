@@ -12,7 +12,7 @@ variables:
   IMAGE: europe-west2-docker.pkg.dev/datawrangler-org/datawrangler/datawrangler:$CI_COMMIT_SHORT_SHA
 
 default:
-  image: python:3.14-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76
+  image: python:3.14-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
   before_script:
     - pip install --quiet uv==0.13.13
     - uv sync --locked
@@ -119,7 +119,7 @@ release:version:
 release:
   extends: .release
   timeout: 15m
-  image: google/cloud-sdk:slim@sha256:9f833c654f40c95b20cd1ed693e9941d5e314ce615bceb680c41485a02ec4553
+  image: google/cloud-sdk:slim@sha256:bd89cbd14d7986206031df41a7d5564983687e8e54af32fd4b8ec01a4702f51b
   needs:
     - release:version
   variables:
